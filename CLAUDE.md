@@ -1,8 +1,9 @@
 # TFF Fantezi Lig kadro seçimi
 
-- Kullanıcı haftalık kadro istediğinde **varsayılan olarak yalnızca basit modeli** (`simple_model.py`: form × (0.5 + kazanma ihtimali)) kullan ve sonucunu ver. Detaylı modeli (`model.py`) sadece özellikle istenirse çalıştır.
+- Kullanıcı haftalık kadro istediğinde **varsayılan olarak yalnızca basit modeli** (`simple_model.py`: maç başına puan × (1 + kazanma ihtimali)^1.5 × (0.3 + 0.7 × son 3 haftada 60+ dk oranı)) kullan ve sonucunu ver. Detaylı modeli (`model.py`) sadece özellikle istenirse çalıştır.
 - Akış: `python3 fetch.py <haftanın ilk maç günü> <son maç günü>` ile veriyi indir (TFF_EMAIL, TFF_PASSWORD, FMD_EMAIL, FMD_PASSWORD ortam değişkenleri gerekir), sonra `python3 simple_model.py .` çalıştır.
 - Sakat, cezalı ve takımdan ayrılmış oyuncular alınmaz. Son kayıt haftanın ilk maçından 1 saat öncedir.
 - `data/` klasörü hesaplardan çekilen veridir; commit edilmez.
 - Formül her hafta güncellenmeden önce `python3 backtest.py .` ile geçmiş haftalarda test edilir (FMD maç öncesi ihtimalleri 5. haftadan itibaren var). 18 Aralık 2026 testi (5-15. haftalar): form × (0.5 + kazanma) 712 puan, en iyisi 713; formül korundu.
 - `compare_models.py`: basit model ile FMD tarzı simülasyon modelini (`sim_model.py`) karşılaştırır. 18 Aralık 2026 (5-15. haftalar): basit 712, simülasyon 635, karışım 685; basit model korundu.
+- 18 Aralık 2026 formül araması (`formula_search.py`, TFF + FMD tüm verileri, 648 yöntem, 6-15. haftalar): en iyi maç başına puan × (1+kazanma)^1.5 × süre (732); eski form × (0.5+kazanma) 678; öğrenen modeller, simülasyon ve bileşen modeli daha kötü. Basit model bu formüle geçirildi.

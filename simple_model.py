@@ -1,7 +1,9 @@
-"""Basit model: beklenen puan = form puanı x maç zorluğu çarpanı.
+"""Basit model: beklenen puan = maç başına puan x (1 + kazanma ihtimali)^1.5 x süre çarpanı.
 
-Maç zorluğu çarpanı = 0.5 + takımın kazanma ihtimali
-(ör. %77 kazanma -> 1.27, %8 kazanma -> 0.58). Başka hiçbir veri kullanılmaz.
+- maç başına puan: TFF'deki sezon ortalaması (pointsPerMatch)
+- kazanma ihtimali: FMD maç öncesi tahmini
+- süre çarpanı: 0.3 + 0.7 x (son 3 haftada 60+ dakika oynadığı maç oranı), TFF oyuncu geçmişinden
+Seçim: 18 Aralık 2026 formül araması (formula_search.py), 648 yöntem içinde 1. (6-15. haftalar).
 Sakat, cezalı ve takımdan ayrılmış oyuncular alınmaz.
 """
 import json, sys, pulp
@@ -24,10 +26,18 @@ for m in go:
     if m['competition_id'] == 12:
         WIN[cid(m['home_team'])], WIN[cid(m['away_team'])] = m['home_win'], m['away_win']
 
-res = [dict(id=p['playerId'], n=p['matchName'], c=p['clubId'], club=NAME[p['clubId']], pos=p['position'],
-            cost=p['cost'], form=p['form'], win=WIN[p['clubId']],
-            xp=p['form'] * (0.5 + WIN[p['clubId']]))
-       for p in ps if p['availabilityStatus'] == 'AVAILABLE' and p['clubId'] in WIN]
+HIST = json.load(open(f'{B}/data/tff_history.json'))
+def p60_last3(pid):
+    h = sorted(HIST.get(str(pid)) or [], key=lambda e: e['gameweekOrder'])[-3:]
+    return sum(1 for e in h if (e.get('minutesPlayed') or 0) >= 60) / 3 if h else 0.0
+
+res = []
+for p in ps:
+    if p['availabilityStatus'] != 'AVAILABLE' or p['clubId'] not in WIN: continue
+    ppm, w, s60 = p['pointsPerMatch'] or 0, WIN[p['clubId']], p60_last3(p['playerId'])
+    res.append(dict(id=p['playerId'], n=p['matchName'], c=p['clubId'], club=NAME[p['clubId']], pos=p['position'],
+                    cost=p['cost'], ppm=ppm, form=p['form'], win=w, s60=s60,
+                    xp=ppm * (1 + w) ** 1.5 * (0.3 + 0.7 * s60)))
 
 pr = pulp.LpProblem('basit', pulp.LpMaximize)
 x = {r['id']: pulp.LpVariable(f"x{r['id']}", cat='Binary') for r in res}
@@ -53,4 +63,4 @@ team = [r for r in res if x[r['id']].value() > 0.5]
 print('Maliyet', sum(r['cost'] for r in team))
 for r in sorted(team, key=lambda r: (s[r['id']].value() < 0.5, order[r['pos']], -r['xp'])):
     role = 'KAPTAN' if k[r['id']].value() > 0.5 else ('11' if s[r['id']].value() > 0.5 else 'yedek')
-    print(f"{role:6} {r['pos']:3} {r['n']:16} {r['club'][:15]:15} {r['cost']:5} form {r['form']:4} kazanma %{r['win']*100:3.0f} -> {r['xp']:.1f}")
+    print(f"{role:6} {r['pos']:3} {r['n']:16} {r['club'][:15]:15} {r['cost']:5} ppm {r['ppm']:4} form {r['form']:4} kazanma %{r['win']*100:3.0f} 60+(son3) {r['s60']:.2f} -> {r['xp']:.1f}")
