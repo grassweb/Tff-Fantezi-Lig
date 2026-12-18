@@ -29,6 +29,7 @@ def cid(n):
 # (hafta, takım) -> (kazanma ihtimali, rakip)
 WIN = {}
 for m in SEASON:
+    if m.get('forecast_home_win') is None: continue  # FMD tahmini olmayan maçlar (ilk haftalar)
     r, h, a = int(m['round']), cid(m['home_team']), cid(m['away_team'])
     WIN[(r, h)] = (m['forecast_home_win'], a)
     WIN[(r, a)] = (m['forecast_away_win'], h)
