@@ -86,13 +86,16 @@ MODELS = {
 }
 
 results = collections.defaultdict(lambda: collections.defaultdict(int))
+TRAINED_WEEKS = set()
 hits = collections.defaultdict(int); ll = collections.defaultdict(float); descs = {}
 for w in WEEKS:
     games = [c for c in CH if c['week'] == w]
     start = min(c['date'] for c in games)
     tr = [t for t in TRAIN if t['date'] < start and t['id'] not in {c['id'] for c in CH}]
     for name, fit in MODELS.items():
-        pred = (lambda c: np.array(c['q'])) if fit is None else fit(tr)
+        trained = fit is not None and len(tr) >= 1000
+        pred = fit(tr) if trained else (lambda c: np.array(c['q']))
+        if trained: TRAINED_WEEKS.add(w)
         if hasattr(pred, 'desc'): descs[name] = pred.desc
         for c in games:
             p = pred(c)
@@ -112,6 +115,16 @@ for w, v in R.items():
 print(f"\n{'Yöntem':40} {'Toplam':>7} {'İsabet':>8} {'Log-olab./maç':>14}")
 for n in sorted(results, key=lambda n: -sum(results[n].values())):
     print(f"{n:40} {sum(results[n].values()):7} {hits[n]:4}/{len(CH)} {ll[n] / len(CH) if n in ll else float('nan'):14.4f}")
+TW = sorted(TRAINED_WEEKS)
+if TW:
+    print(f"\nSadece eğitim verisi olan haftalar ({TW[0]}-{TW[-1]}, {len(TW)} hafta, {sum(1 for c in CH if c['week'] in TW)} maç):")
+    for n in sorted(results, key=lambda n: -sum(results[n][w] for w in TW)):
+        print(f"  {n:40} {sum(results[n][w] for w in TW):6}")
+    uw = collections.Counter()
+    for w, v in R.items():
+        if int(w) in TW:
+            for u in v.get('users') or []: uw[u['display_name']] += sum(p.get('points_earned') or 0 for p in u['picks'])
+    print('  Bu haftalarda en iyi katılımcılar:', uw.most_common(5))
 print('Son haftadaki keskinleştirme ayarı:', descs.get('Keskinleştirme (q^k + sabitler)'))
 print('En iyi katılımcılar:', users.most_common(5))
 json.dump({n: dict(v) for n, v in results.items()}, open(f'{B}/data/nostradamus_sonuc.json', 'w'))
