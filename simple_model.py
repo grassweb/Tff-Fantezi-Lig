@@ -6,7 +6,7 @@
 Seçim: 18 Aralık 2026 formül araması (formula_search.py), 648 yöntem içinde 1. (6-15. haftalar).
 Sakat, cezalı ve takımdan ayrılmış oyuncular alınmaz.
 """
-import json, sys, pulp
+import json, os, sys, pulp
 
 B = sys.argv[1] if len(sys.argv) > 1 else '.'
 ps = json.load(open(f'{B}/data/tff_ps.json'))['data']
@@ -64,3 +64,7 @@ print('Maliyet', sum(r['cost'] for r in team))
 for r in sorted(team, key=lambda r: (s[r['id']].value() < 0.5, order[r['pos']], -r['xp'])):
     role = 'KAPTAN' if k[r['id']].value() > 0.5 else ('11' if s[r['id']].value() > 0.5 else 'yedek')
     print(f"{role:6} {r['pos']:3} {r['n']:16} {r['club'][:15]:15} {r['cost']:5} ppm {r['ppm']:4} form {r['form']:4} kazanma %{r['win']*100:3.0f} 60+(son3) {r['s60']:.2f} -> {r['xp']:.1f}")
+
+# Siteye kaydetmek için: data/kadro.json
+json.dump([dict(playerId=r['id'], pos=r['pos'], name=r['n'], start=s[r['id']].value() > 0.5, captain=k[r['id']].value() > 0.5, xp=r['xp'])
+           for r in team], open(os.path.join(B, 'data', 'kadro.json'), 'w'), ensure_ascii=False, indent=1)
